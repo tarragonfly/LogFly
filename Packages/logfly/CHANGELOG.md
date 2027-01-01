@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `ConsoleLink.To` writes a link to a GameObject, component or asset into a log message. Clicking it in the Console selects the object, and opens its scene first if it's closed. Players get only the object's name.
+
 ## 0.1.0 - 2027-01-01
 
 - `[LogArea]` source generator: `Verbose`, `Info`, `Warning`, `Error` and `Exception` methods, `IsEnabled`, `Level` and `Area` for each area class, with diagnostics `LOGFLY001` and `LOGFLY002`.

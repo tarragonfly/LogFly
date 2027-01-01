@@ -6,6 +6,7 @@ LogFly is a Unity logging package with one static logger class for each area of 
 - Release builds keep `Error` and `Exception` calls by default. Scripting define symbols change which calls are compiled in.
 - An Editor window sets the levels and the release symbols.
 - Console entries open at the line of your log call.
+- A message can contain links to objects. A click opens the object's scene and selects the object.
 
 ## Limits
 
@@ -128,6 +129,43 @@ Messages are written as `[Save] message`. `Exception` writes the exception as `D
 The optional `context` argument is the `UnityEngine.Object` the message is about. LogFly passes it to Unity's logger, and the Console highlights the object when you click the entry.
 
 A call that isn't compiled in doesn't evaluate its arguments. Keep code the game depends on out of them.
+
+### Links to objects
+
+The Console highlights a `context` object only while it's loaded. A `ConsoleLink.To` link in the message still works after the object's scene is closed:
+
+```csharp
+using LogFly;
+using UnityEngine;
+
+public class EnemySpawner : MonoBehaviour
+{
+    [SerializeField] private GameObject _enemyPrefab;
+
+    private void OnValidate()
+    {
+        if (_enemyPrefab == null)
+        {
+            EnemyLog.Warning($"{ConsoleLink.To(this)} has no enemy prefab", this);
+        }
+    }
+}
+```
+
+Select the entry in the Console, then click the link in the details below the list. LogFly selects the GameObject or asset and highlights it in the Hierarchy or the Project window. A component's link selects its GameObject.
+
+A closed scene is opened first and replaces the scenes you have open. Unity asks whether to save modified scenes before that, and **Cancel** keeps them open. LogFly doesn't open scenes in Play Mode. When a link can't be opened, the Console window shows the reason.
+
+| Object | Link |
+|---|---|
+| Asset, or object in a saved scene | Works in Edit Mode and in Play Mode, whichever mode wrote it |
+| Object spawned in Play Mode | Works until the object is destroyed or Play Mode ends |
+| Object in an unsaved scene, in Prefab Mode or in `DontDestroyOnLoad` | No link, only the object's name. Pass the object as `context` |
+| Null or destroyed object | No link, only the text `null` |
+
+Players get only the object's name. Editor messages contain the link's rich text tags, and `Editor.log`, `Application.logMessageReceived` and `LogAssert.Expect` get them too.
+
+`ConsoleLink.To` also works in a `Debug.Log` message. Call it on the main thread.
 
 ### IsEnabled
 
