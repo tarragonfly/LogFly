@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.tarragonfly.analyzers": {
+      "version": "https://github.com/tarragonfly/com.tarragonfly.analyzers.git?path=Packages/com.tarragonfly.analyzers#main",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "3bc3d233bf1a988d321fe891122bbe2651536e81"
+    },
     "com.unity.ext.nunit": {
       "version": "2.0.5",
       "depth": 1,
