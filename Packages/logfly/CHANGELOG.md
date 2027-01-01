@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2027-01-01
 
 - `ConsoleLink.To` writes a link to a GameObject, component or asset into a log message. Clicking it in the Console selects the object, and opens its scene first if it's closed. Players get only the object's name.
 

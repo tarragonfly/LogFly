@@ -1,6 +1,6 @@
 {
   "name": "logfly",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "LogFly",
   "description": "One logger class for each area of a game, written by a source generator, with a level for each area. Release builds keep errors and exceptions by default, and scripting define symbols change which log calls are compiled in.",
   "unity": "6000.0",

@@ -42,7 +42,7 @@ Area names and symbols:
 Add this line to the `dependencies` of `Packages/manifest.json`:
 
 ```json
-"logfly": "https://github.com/tarragonfly/LogFly.git?path=Packages/logfly#0.1.0"
+"logfly": "https://github.com/tarragonfly/LogFly.git?path=Packages/logfly#0.2.0"
 ```
 
 Scripts in `Assembly-CSharp` can use LogFly right away. In an assembly with an `.asmdef` file, add `LogFly` to its Assembly Definition References.
