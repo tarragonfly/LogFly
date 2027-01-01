@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2027-01-01
 
 - `[LogArea]` source generator: `Verbose`, `Info`, `Warning`, `Error` and `Exception` methods, `IsEnabled`, `Level` and `Area` for each area class, with diagnostics `LOGFLY001` and `LOGFLY002`.
 - A runtime level for each area, and `LogAreas` to list and find the registered areas.
