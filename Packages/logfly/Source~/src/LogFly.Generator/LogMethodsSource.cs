@@ -1,0 +1,96 @@
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace LogFly.Generator
+{
+    internal static class LogMethodsSource
+    {
+        public static string Write(LogAreaClass logAreaClass, string everyCallSymbol, bool knowsNoAutoStaticsCleanup)
+        {
+            string symbol = logAreaClass.ReleaseSymbol;
+            string nameLiteral = SymbolDisplay.FormatLiteral(logAreaClass.AreaName, quote: true);
+            string areaFieldAttribute = knowsNoAutoStaticsCleanup ? "    [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]\n" : string.Empty;
+            string classSource = $$"""
+                static partial class {{logAreaClass.EscapedClassName}}
+                {
+                {{areaFieldAttribute}}    public static readonly global::LogFly.LogArea Area = global::LogFly.LogAreas.Register({{nameLiteral}}, "{{symbol}}", (global::LogFly.LogLevel)({{logAreaClass.DefaultLevel}}));
+
+                    public static global::LogFly.LogLevel Level
+                    {
+                        get => Area.Level;
+                        set => Area.Level = value;
+                    }
+
+                    public static bool IsEnabled(global::LogFly.LogLevel level)
+                    {
+                #if UNITY_EDITOR || {{everyCallSymbol}} || {{symbol}}
+                        return Area.IsEnabled(level);
+                #elif LOG_WARNINGS && LOG_NO_ERRORS
+                        return level == global::LogFly.LogLevel.Warning && Area.IsEnabled(level);
+                #elif LOG_WARNINGS
+                        return level >= global::LogFly.LogLevel.Warning && Area.IsEnabled(level);
+                #elif LOG_NO_ERRORS
+                        return false;
+                #else
+                        return level >= global::LogFly.LogLevel.Error && Area.IsEnabled(level);
+                #endif
+                    }
+
+                    [global::System.Diagnostics.Conditional("UNITY_EDITOR")]
+                    [global::System.Diagnostics.Conditional("{{everyCallSymbol}}")]
+                    [global::System.Diagnostics.Conditional("{{symbol}}")]
+                    [global::UnityEngine.HideInCallstack]
+                    public static void Verbose(string message, global::UnityEngine.Object context = null)
+                    {
+                        Area.Write(global::LogFly.LogLevel.Verbose, message, context);
+                    }
+
+                    [global::System.Diagnostics.Conditional("UNITY_EDITOR")]
+                    [global::System.Diagnostics.Conditional("{{everyCallSymbol}}")]
+                    [global::System.Diagnostics.Conditional("{{symbol}}")]
+                    [global::UnityEngine.HideInCallstack]
+                    public static void Info(string message, global::UnityEngine.Object context = null)
+                    {
+                        Area.Write(global::LogFly.LogLevel.Info, message, context);
+                    }
+
+                    [global::System.Diagnostics.Conditional("UNITY_EDITOR")]
+                    [global::System.Diagnostics.Conditional("{{everyCallSymbol}}")]
+                    [global::System.Diagnostics.Conditional("{{symbol}}")]
+                    [global::System.Diagnostics.Conditional("LOG_WARNINGS")]
+                    [global::UnityEngine.HideInCallstack]
+                    public static void Warning(string message, global::UnityEngine.Object context = null)
+                    {
+                        Area.Write(global::LogFly.LogLevel.Warning, message, context);
+                    }
+
+                #if LOG_NO_ERRORS
+                    [global::System.Diagnostics.Conditional("UNITY_EDITOR")]
+                    [global::System.Diagnostics.Conditional("{{everyCallSymbol}}")]
+                    [global::System.Diagnostics.Conditional("{{symbol}}")]
+                #endif
+                    [global::UnityEngine.HideInCallstack]
+                    public static void Error(string message, global::UnityEngine.Object context = null)
+                    {
+                        Area.Write(global::LogFly.LogLevel.Error, message, context);
+                    }
+
+                #if LOG_NO_ERRORS
+                    [global::System.Diagnostics.Conditional("UNITY_EDITOR")]
+                    [global::System.Diagnostics.Conditional("{{everyCallSymbol}}")]
+                    [global::System.Diagnostics.Conditional("{{symbol}}")]
+                #endif
+                    [global::UnityEngine.HideInCallstack]
+                    public static void Exception(global::System.Exception exception, global::UnityEngine.Object context = null)
+                    {
+                        Area.WriteException(exception, context);
+                    }
+                }
+                """;
+
+            string fileSource = logAreaClass.EscapedNamespace == null
+                ? classSource
+                : $"namespace {logAreaClass.EscapedNamespace}\n{{\n{classSource}\n}}";
+            return $"// <auto-generated/>\n#pragma warning disable CS1591\n{fileSource}\n";
+        }
+    }
+}

@@ -1,0 +1,36 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E89BE7AD-538F-4695-878B-2CCF5B821A39}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogFly.Generator", "src\LogFly.Generator\LogFly.Generator.csproj", "{5413F670-DDF3-4744-B05D-EBC11DB0A3B7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{6089F560-E9BF-478C-8487-59305A17D029}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogFly.Generator.Tests", "tests\LogFly.Generator.Tests\LogFly.Generator.Tests.csproj", "{A14DF484-99CC-42DA-BD28-97EC08D3F85B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5413F670-DDF3-4744-B05D-EBC11DB0A3B7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5413F670-DDF3-4744-B05D-EBC11DB0A3B7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5413F670-DDF3-4744-B05D-EBC11DB0A3B7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5413F670-DDF3-4744-B05D-EBC11DB0A3B7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A14DF484-99CC-42DA-BD28-97EC08D3F85B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A14DF484-99CC-42DA-BD28-97EC08D3F85B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A14DF484-99CC-42DA-BD28-97EC08D3F85B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A14DF484-99CC-42DA-BD28-97EC08D3F85B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5413F670-DDF3-4744-B05D-EBC11DB0A3B7} = {E89BE7AD-538F-4695-878B-2CCF5B821A39}
+		{A14DF484-99CC-42DA-BD28-97EC08D3F85B} = {6089F560-E9BF-478C-8487-59305A17D029}
+	EndGlobalSection
+EndGlobal

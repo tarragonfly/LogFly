@@ -1,0 +1,26 @@
+{
+  "name": "logfly",
+  "version": "0.1.0",
+  "displayName": "LogFly",
+  "description": "One logger class for each area of a game, written by a source generator, with a level for each area. Release builds keep errors and exceptions by default, and scripting define symbols change which log calls are compiled in.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0"
+  },
+  "keywords": [
+    "logging",
+    "logger",
+    "log",
+    "debug",
+    "console",
+    "source generator"
+  ],
+  "documentationUrl": "https://github.com/tarragonfly/LogFly/blob/main/README.md",
+  "changelogUrl": "https://github.com/tarragonfly/LogFly/blob/main/Packages/logfly/CHANGELOG.md",
+  "licensesUrl": "https://github.com/tarragonfly/LogFly/blob/main/Packages/logfly/LICENSE.md",
+  "license": "MIT",
+  "author": {
+    "name": "Tarragon.Fly()",
+    "url": "https://github.com/tarragonfly"
+  }
+}

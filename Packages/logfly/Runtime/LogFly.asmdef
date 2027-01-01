@@ -1,0 +1,16 @@
+{
+    "name": "LogFly",
+    "rootNamespace": "LogFly",
+    "references": [
+        "TarragonFly.Analyzers.Scope"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
