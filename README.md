@@ -1,410 +1,299 @@
 # LogFly
 
-LogFly is a Unity logging package with one static logger class for each area of a game, such as saving, audio or enemy AI. A Roslyn source generator writes the log methods of each class from a `[LogArea]` attribute. The methods are `[Conditional]`: the compiler removes the calls a release build doesn't keep, together with their arguments.
+LogFly lets you choose how much each part of your game writes to the Unity Console. If you're debugging enemy AI, you can log every target change and still see only warnings and errors from the save system. You can change both settings while the game is running in the Editor.
 
-- Each area has its own level, which you can change in the Editor and from code.
-- Release builds keep `Error` and `Exception` calls by default. Scripting define symbols change which calls are compiled in.
-- An Editor window sets the levels and the release symbols.
-- Console entries open at the line of your log call.
-- A message can contain links to objects. A click opens the object's scene and selects the object.
+```csharp
+EnemyLog.Verbose("Lost sight of the player");
+SaveLog.Warning("Save file missing. Loading the backup.");
+```
 
-## Limits
-
-LogFly writes through `Debug.unityLogger`. It has no file output, in-game console or structured logging, and it doesn't remove or redirect `Debug.Log` calls.
-
-Log calls:
-
-- A log method takes a `string`. Where `Debug.Log` takes an object, pass `ToString()` or an interpolated string.
-- `Verbose`, `Info` and `Warning` can't be assigned to a delegate (CS1618). With `LOG_NO_ERRORS` defined, `Error` and `Exception` can't be either. Assign a lambda that calls the method.
-
-Area classes:
-
-- A class named `Area`, `Level`, `IsEnabled`, `Verbose`, `Info`, `Warning`, `Error` or `Exception` collides with the generated member of that name (CS0542).
-- A method you declare in an area class with the name and parameters of a generated method is a compile error (CS0111).
-- A method with the same name and other parameters compiles, and release builds don't remove it. An `Info(string message)` you declare takes every `Info` call that passes no context object.
-- `[LogArea]` belongs on one part of a partial class. On two parts it's a duplicate attribute (CS0579).
-
-Area names and symbols:
-
-- Areas with the same name share one level. The default level of the class that registers first applies.
-- Names that give the same release symbol, such as `Save System` and `Save_System`, are kept or removed together.
-- A name needs at least one letter from A to Z or one digit (`LOGFLY002`).
-- Define symbols are case-sensitive. A misspelled or lowercase symbol has no effect. The window and the build summary report a `LOG_AREA_` symbol that matches no area, but not other misspellings, such as `LOG_WARNING`.
-
-## Requirements
-
-- Unity 6000.0 to 6000.7. The EditMode tests pass on 6000.0.85f2, 6000.6.12f1 and 6000.7.1f1. Release builds and development builds are tested with Windows Mono Players on the same three versions, and with Windows IL2CPP Players on 6000.0.85f2.
-- `com.unity.modules.imgui` 1.0.0, resolved from the package manifest.
-- Git, to install from the repository URL.
+By default, release builds keep only LogFly errors and exceptions. Unity removes the other calls and the code that builds their messages. Your existing `Debug.Log` calls stay as they are.
 
 ## Installation
 
-Add this line to the `dependencies` of `Packages/manifest.json`:
+LogFly supports Unity 6000.0 to 6000.7. You need Git installed.
+
+In Unity's Package Manager, select **+ > Install package from git URL** and paste:
+
+```text
+https://github.com/tarragonfly/LogFly.git?path=Packages/logfly#0.2.0
+```
+
+If your scripts use an `.asmdef` file, add `LogFly` to **Assembly Definition References**. Scripts in `Assembly-CSharp` can use it right away.
+
+<details>
+<summary>Manual installation and tested Unity versions</summary>
+
+Add this entry to `dependencies` in `Packages/manifest.json`:
 
 ```json
 "logfly": "https://github.com/tarragonfly/LogFly.git?path=Packages/logfly#0.2.0"
 ```
 
-Scripts in `Assembly-CSharp` can use LogFly right away. In an assembly with an `.asmdef` file, add `LogFly` to its Assembly Definition References.
+Unity installs `com.unity.modules.imgui` 1.0.0 from LogFly's package manifest.
 
-## Declaring an area
+The EditMode tests and Windows Mono builds (development and release) passed on 6000.0.85f2, 6000.6.12f1 and 6000.7.1f1. Windows IL2CPP builds were also tested on 6000.0.85f2.
 
-Declare a `static partial` class with `[LogArea]`:
+</details>
+
+## Your first Console message
+
+Create `EnemyLog.cs`:
 
 ```csharp
 using LogFly;
 
-[LogArea]
-public static partial class SaveLog
-{
-}
-
-[LogArea("Enemy AI", DefaultLevel = LogLevel.Warning)]
+[LogArea("Enemy AI")]
 public static partial class EnemyLog
 {
 }
 ```
 
-The area name is the argument of the attribute. Without one, it's the class name without a trailing `Log`: `SaveLog` gives `Save`, and a class named `Log` gives `Log`. `DefaultLevel` is `Info` if you don't set it.
+An **area** is a group of messages you control together. LogFly adds the logging methods to the empty class when Unity compiles your scripts. You can use `EnemyLog` from any enemy script.
 
-The class can be public or internal, in a namespace or in the global namespace. A class that isn't `static partial`, is nested in another type or is generic is reported as `LOGFLY001`.
-
-The generator adds these members:
-
-| Member | Contents |
-|---|---|
-| `Verbose`, `Info`, `Warning`, `Error`, `Exception` | The log methods |
-| `IsEnabled(LogLevel level)` | Whether a call at that level is compiled in and at or above the area's level |
-| `Level` | The area's level, which you can set |
-| `Area` | The `LogArea` object, with `Name`, `ReleaseSymbol`, `DefaultLevel` and `Level` |
-
-## Writing log calls
+Add these lines to `Start()` in a `MonoBehaviour` on an active GameObject:
 
 ```csharp
-using System.IO;
-using UnityEngine;
-
-public class SaveFile : MonoBehaviour
-{
-    public string Load(string path)
-    {
-        if (!File.Exists(path))
-        {
-            SaveLog.Warning($"No save file at {path}", this);
-            return null;
-        }
-
-        SaveLog.Verbose($"{new FileInfo(path).Length} bytes on disk");
-        try
-        {
-            string json = File.ReadAllText(path);
-            if (json.Length == 0)
-            {
-                SaveLog.Error("The save file is empty", this);
-                return null;
-            }
-
-            SaveLog.Info($"Loaded {path}");
-            return json;
-        }
-        catch (IOException exception)
-        {
-            SaveLog.Exception(exception, this);
-            return null;
-        }
-    }
-}
+EnemyLog.Info("Started patrol", this);
+EnemyLog.Verbose($"Starting position: {transform.position}", this);
 ```
 
-| Method | Console entry |
-|---|---|
-| `Verbose(string message, Object context = null)` | Log |
-| `Info(string message, Object context = null)` | Log |
-| `Warning(string message, Object context = null)` | Warning |
-| `Error(string message, Object context = null)` | Error |
-| `Exception(Exception exception, Object context = null)` | Exception |
+Press Play. At the default level, `Info`, you'll see one message:
 
-Messages are written as `[Save] message`. `Exception` writes the exception as `Debug.LogException` does, without the `[Save]` prefix.
+```text
+[Enemy AI] Started patrol
+```
 
-The optional `context` argument is the `UnityEngine.Object` the message is about. LogFly passes it to Unity's logger, and the Console highlights the object when you click the entry.
+Open **Window > Analysis > LogFly** and set **Enemy AI** to **Verbose**. The next time `Start()` runs, you'll see the starting position too.
 
-A call that isn't compiled in doesn't evaluate its arguments. Keep code the game depends on out of them.
+Click either entry to highlight the object you passed as `this`. Double-click the entry to open the line in your script.
 
-### Links to objects
+### Links to objects in closed scenes
 
-The Console highlights a `context` object only while it's loaded. A `ConsoleLink.To` link in the message still works after the object's scene is closed:
+If you close the scene, Unity can no longer highlight `this`. To find the object again later, include a link in the message. For example, in an enemy spawner with `using LogFly;`:
 
 ```csharp
-using LogFly;
-using UnityEngine;
-
-public class EnemySpawner : MonoBehaviour
-{
-    [SerializeField] private GameObject _enemyPrefab;
-
-    private void OnValidate()
-    {
-        if (_enemyPrefab == null)
-        {
-            EnemyLog.Warning($"{ConsoleLink.To(this)} has no enemy prefab", this);
-        }
-    }
-}
+EnemyLog.Warning($"{ConsoleLink.To(this)} has no enemy prefab", this);
 ```
 
-Select the entry in the Console, then click the link in the details below the list. LogFly selects the GameObject or asset and highlights it in the Hierarchy or the Project window. A component's link selects its GameObject.
+Select the Console entry, then click the link in the details below the list. LogFly opens the scene if needed and selects the spawner's GameObject.
 
-A closed scene is opened first and replaces the scenes you have open. Unity asks whether to save modified scenes before that, and **Cancel** keeps them open. LogFly doesn't open scenes in Play Mode. When a link can't be opened, the Console window shows the reason.
+**Opening a closed scene replaces the open scenes.** Unity prompts you to save modified scenes first. Choose **Cancel** to keep them open. LogFly won't open a scene in Play Mode.
 
-| Object | Link |
+<details>
+<summary>Links in Play Mode, assets and unsaved scenes</summary>
+
+| Object | Link behavior |
 |---|---|
-| Asset, or object in a saved scene | Works in Edit Mode and in Play Mode, whichever mode wrote it |
+| Asset or object saved in a scene | Works across Edit Mode and Play Mode. A component link selects its GameObject. |
 | Object spawned in Play Mode | Works until the object is destroyed or Play Mode ends |
-| Object in an unsaved scene, in Prefab Mode or in `DontDestroyOnLoad` | No link, only the object's name. Pass the object as `context` |
-| Null or destroyed object | No link, only the text `null` |
+| Object in an unsaved scene, in Prefab Mode or in `DontDestroyOnLoad` | Name only. Pass the object as context. |
+| Null or destroyed object | `null` |
 
-Players get only the object's name. Editor messages contain the link's rich text tags, and `Editor.log`, `Application.logMessageReceived` and `LogAssert.Expect` get them too.
+The Console shows the reason if a link fails. Call `ConsoleLink.To` on the main thread. It also works with `Debug.Log`. Players get only the object's name. In the Editor, `Editor.log`, `Application.logMessageReceived` and `LogAssert.Expect` receive the rich text tags too.
 
-`ConsoleLink.To` also works in a `Debug.Log` message. Call it on the main thread.
+</details>
 
-### IsEnabled
+## Log levels
 
-A compiled-in call below the area's level writes nothing, but its arguments are still evaluated. Put work that is only done for a message behind `IsEnabled`:
+Under **Levels in this Editor**, choose the least important message you want to see for each area. Changes apply immediately to new messages.
+
+| Level | Messages you'll see |
+|---|---|
+| `Verbose` | All messages |
+| `Info` | Info, warnings, errors and exceptions |
+| `Warning` | Warnings, errors and exceptions |
+| `Error` | Errors and exceptions |
+| `Off` | None |
+
+Unity saves these settings locally for your user and project. **Reset to default levels** resets all areas. Your teammates and builds use the defaults in your scripts unless they change them.
+
+For example, to start the save system at `Warning`, create `SaveLog.cs`:
 
 ```csharp
-using System.Linq;
 using LogFly;
-using UnityEngine;
 
-public class EnemyPositionLogger : MonoBehaviour
+[LogArea(DefaultLevel = LogLevel.Warning)]
+public static partial class SaveLog
 {
-    [SerializeField] private Transform[] _enemies;
-
-    private void Update()
-    {
-        if (EnemyLog.IsEnabled(LogLevel.Verbose))
-        {
-            string positions = string.Join(", ", _enemies.Select(enemy => $"{enemy.name} {enemy.position}"));
-            EnemyLog.Verbose($"Enemies: {positions}", this);
-        }
-    }
 }
 ```
 
-`IsEnabled` returns false for a level that isn't compiled in.
+If you leave out the area name, LogFly uses the class name without the trailing `Log`. `SaveLog` appears as **Save**.
 
-## Levels and the LogFly window
+<details>
+<summary>Changing levels from a debug menu or script</summary>
 
-The levels are `Verbose`, `Info`, `Warning`, `Error` and `Off`. An area writes messages at its level and above, and `Off` writes nothing. Exceptions are written at every level except `Off`.
-
-### In the Editor
-
-**Window > Analysis > LogFly** lists every area with its default level and its level in this Editor. All `[LogArea]` classes are listed, including classes that haven't logged anything.
-
-- A change applies at once, in Edit Mode and in Play Mode.
-- Levels are saved per user and project in `EditorUserSettings`, outside version control.
-- **Reset to default levels** removes every saved level.
-
-The window warns about an area that several classes declare with different default levels, and about areas that share a release symbol.
-
-Levels set in the window apply to the Editor only. In a Player, every area starts at its default level.
-
-### From code
-
-Set `Level` for a debug menu or a command line argument:
+With `using LogFly;` in your script, set the area's `Level`:
 
 ```csharp
-using System;
-using System.Linq;
-using LogFly;
-using UnityEngine;
-
-public static class CommandLineLogLevels
-{
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void Apply()
-    {
-        if (Environment.GetCommandLineArgs().Contains("-verboseEnemies"))
-        {
-            EnemyLog.Level = LogLevel.Verbose;
-        }
-    }
-}
+EnemyLog.Level = LogLevel.Verbose;
 ```
 
-In the Editor, a level set by game code during Play Mode is reset when Play Mode ends. A Player doesn't reset levels.
+The Editor restores your previous settings when you exit Play Mode. In a build, the new level lasts until you change it or restart the game. You can only turn on messages the build includes.
 
-`LogAreas.All` lists the registered areas, and `LogAreas.TryFind(name, out LogArea area)` finds one by name. In a Player, an area registers when its class is first used.
+Use `LogAreas.All` to list registered areas or `LogAreas.TryFind(name, out LogArea area)` to find one by name. The Editor window lists all areas. In a build, each area registers the first time you use its class.
+
+</details>
 
 ## Release builds
 
-The Editor compiles every log call. The Unity version decides which Player builds do:
+By default, a release build includes `Error` and `Exception` calls from every area. To keep more detail for a bug report, open **Window > Analysis > LogFly** and find **Release builds**.
 
-| Unity version | Builds that compile every log call |
+1. Set **Every area keeps** to **Warnings and errors** to include warnings across the game.
+2. Under **Keep every call**, select **Enemy AI** to include `Info` and `Verbose` calls for enemies too.
+3. Click **Apply** to recompile, then **File > Save Project** to save the settings for the active build target.
+
+**The area's level still applies.** To see enemy positions in this build, set `EnemyLog.Level = LogLevel.Verbose;` in game code before logging, or set `DefaultLevel` to `LogLevel.Verbose` on the class. Changing **Levels in this Editor** only affects the Editor.
+
+**Keep gameplay code outside log calls.** If you write `SaveLog.Info(SaveGame())` and the build removes the call, `SaveGame()` never runs. Save first, then log the result.
+
+### Development builds
+
+The Editor includes every log call. To include every call in a build:
+
+| Unity version | Build settings |
 |---|---|
-| 6000.0 to 6000.5 | Builds with **Development Build** |
-| 6000.6 and newer | Builds with the **Managed Code Variant** Instrumented, Checked or Debug, and development builds with **Script Debugging** |
+| 6000.0 to 6000.5 | Enable **Development Build**. |
+| 6000.6 and newer | Enable **Development Build** and **Script Debugging**, or set **Player Settings > Other Settings > Managed Code Variant** to **Instrumented**, **Checked** or **Debug**. |
 
-**Managed Code Variant** is in **Player Settings > Other Settings**. Its default is Release, which adds no log calls. From 6000.6 on, LogFly uses the `UNITY_INCLUDE_INSTRUMENTATION` symbol of the variant, and `DEVELOPMENT_BUILD` has no effect.
+On 6000.6 and newer, **Development Build** alone uses the release rules when **Managed Code Variant** is **Release**. The variant also affects release builds. Set it back to **Release** before shipping.
 
-On 6000.6 and newer, a development build with the variant Release and without **Script Debugging** keeps the same calls as a release build. Unity's manual says that **Development Build** still defines `UNITY_INCLUDE_INSTRUMENTATION`, but it doesn't in 6000.6.12f1 and 6000.7.1f1. For development builds that have to keep every log call, enable **Script Debugging**, or set the variant to Instrumented, Checked or Debug. The variant applies to release builds as well: set it back to Release before you make one.
+When a build starts, look for `[LogFly]` in the Console to see which calls it includes.
 
-All other builds compile these calls:
+<details>
+<summary>Build profiles and scripting define symbols</summary>
 
-| Define symbols | Calls kept in a release build |
+The window edits **Player Settings > Scripting Define Symbols** for the active target. **Revert** discards pending edits. The active build profile's symbols are read-only here. If the profile has its own Player Settings, edit them in the profile.
+
+| Symbols | Calls kept in a release build |
 |---|---|
-| none | `Error` and `Exception` of every area |
-| `LOG_WARNINGS` | `Warning`, `Error` and `Exception` of every area |
-| `LOG_AREA_<NAME>` | Every call of that area, and `Error` and `Exception` of the other areas |
+| None | Errors and exceptions in all areas |
+| `LOG_WARNINGS` | Warnings, errors and exceptions in all areas |
 | `LOG_NO_ERRORS` | None |
-| `LOG_NO_ERRORS` and `LOG_WARNINGS` | `Warning` of every area |
-| `LOG_NO_ERRORS` and `LOG_AREA_<NAME>` | Every call of that area |
+| `LOG_NO_ERRORS` and `LOG_WARNINGS` | Warnings only |
+| `LOG_AREA_ENEMY_AI` | All calls in Enemy AI, plus errors and exceptions elsewhere |
+| `LOG_NO_ERRORS` and `LOG_AREA_ENEMY_AI` | All calls in Enemy AI only |
 
-`<NAME>` is the area name in upper case, with every character outside `A-Z` and `0-9` replaced by `_`. The symbol of `Enemy AI` is `LOG_AREA_ENEMY_AI`.
+Each `LOG_AREA_<NAME>` keeps every call in that area regardless of the other symbols. LogFly converts the name to uppercase and replaces each character outside `A-Z` and `0-9` with `_`. `Save System` and `Save_System` share a symbol. The window warns about shared symbols.
 
-The area's level still applies to a call that is compiled in. An area at level `Info` writes no `Verbose` message, with or without its `LOG_AREA_` symbol.
+Symbols are case-sensitive. The window and build summary report unknown `LOG_AREA_` symbols. Other typos, such as `LOG_WARNING`, have no effect and produce no warning.
 
-Define the symbols for the whole project: in **Player Settings > Scripting Define Symbols**, in the **Scripting Defines** of a build profile or in `BuildPlayerOptions.extraScriptingDefines`. Don't define them in `csc.rsp` files, which don't apply to every assembly: a log call is compiled according to the symbols of the assembly that makes it, while `LOG_NO_ERRORS` and `IsEnabled` use the symbols of the assembly that declares the area.
+Set symbols project-wide in Player Settings, the build profile's **Scripting Defines** or `BuildPlayerOptions.extraScriptingDefines`. The build summary reads all three. Avoid `csc.rsp`: its symbols can differ between assemblies and don't appear in the summary. The calling assembly decides which conditional calls to include. The assembly declaring the area controls `LOG_NO_ERRORS` and `IsEnabled`.
 
-### Release builds without symbols
+From 6000.6 onward, LogFly uses `UNITY_INCLUDE_INSTRUMENTATION`. On 6000.6.12f1 and 6000.7.1f1, **Development Build** alone didn't define it with the Release variant.
 
-A release build with no LogFly symbol keeps the `Error` and `Exception` calls of every area, package areas included, and no other log call. LogFly has no effect on `Debug.Log` calls, Unity's own messages or uncaught exceptions.
+</details>
 
-### The release section of the window
+## Moving from Debug.Log
 
-The **Release builds** section of the LogFly window edits the symbols in the Player Settings of the active build target.
+You can switch one system at a time. LogFly uses `Debug.unityLogger`, so Unity's log filters, stack trace settings and `Application.logMessageReceived` still apply. LogFly doesn't add a separate log file, an in-game console or structured logging.
 
-- **Every area keeps**: `Nothing`, `Errors`, `Warnings and errors` or `Warnings, no errors`.
-- **Keep every call**: one toggle for each area, shown with its symbol. A `LOG_AREA_` symbol that matches no area is listed as unknown.
-- **Apply** writes the pending changes and recompiles the scripts. **Revert** discards them. **File > Save Project** saves Player Settings to disk.
-
-Symbols of the active build profile are listed read-only. When that profile has its own Player Settings, the whole section is read-only.
-
-### Build summary
-
-Every Player build writes one line to the Console before it starts:
-
-```
-[LogFly] Release build for Standalone: every area keeps errors. Areas that keep every call: Save. Symbols that match no area: LOG_AREA_SAVES.
-[LogFly] Development build for Standalone: every log call is compiled in.
-[LogFly] Release build for Standalone with Managed Code Variant Checked: every log call is compiled in.
-[LogFly] Development build for Standalone with Managed Code Variant Release: every area keeps errors. Areas that keep every call: none.
-```
-
-The line reads the Player Settings symbols of the build target, the symbols of the active build profile, `BuildPlayerOptions.extraScriptingDefines` and, from Unity 6000.6 on, the Managed Code Variant. It doesn't include symbols from `csc.rsp` files.
-
-## Cost of a call
-
-| Configuration | Cost |
+| Unity | LogFly |
 |---|---|
-| Release build, call not kept | None. The call and its arguments aren't compiled |
-| Release build, `Error` or `Exception` call kept | None until the line runs. Then the cost of a compiled-in call |
-| Compiled in, area level above the level of the call | The arguments, such as an interpolated string, and a level comparison |
-| The same behind `IsEnabled` | A level comparison |
-| Compiled in and written | The arguments, a second string with the `[Area]` prefix, and Unity's logging |
+| `Debug.Log`, `print` | `SaveLog.Info(message)` |
+| `Debug.Log` behind a debug flag | `SaveLog.Verbose(message)` |
+| `Debug.LogWarning` | `SaveLog.Warning(message)` |
+| `Debug.LogError` | `SaveLog.Error(message)` |
+| `Debug.LogException` | `SaveLog.Exception(exception)` |
 
-A call with a constant message below the area's level allocates no managed memory. LogFly has no interpolated string handlers, which require C# 10.
+Each method takes an optional `UnityEngine.Object` as its second argument. `Exception` logs the original exception without an area prefix. The other methods take a string. Use `ToString()` for objects or an interpolated string in place of `Debug.LogFormat` and its warning and error variants.
 
-Times for one call in Windows release Players on 6000.0.85f2, measured on one PC:
+Keep using `Debug.Assert` for assertions. LogFly doesn't change Unity's own messages or uncaught exceptions.
+
+## Reference
+
+<details>
+<summary>Performance and expensive messages</summary>
+
+When a build removes a call, it also removes the work to build the message. When you silence an area at runtime, C# still evaluates the arguments. Use `IsEnabled` before formatting expensive messages, especially in `Update()`:
+
+```csharp
+if (EnemyLog.IsEnabled(LogLevel.Verbose))
+{
+    EnemyLog.Verbose($"{name} is at {transform.position}", this);
+}
+```
+
+`IsEnabled` returns false if the build excludes the call or the area's level filters it out. A filtered constant string allocates no managed memory. For messages it writes, LogFly creates a second string with the area prefix.
+
+Time per call on one PC, measured in Windows release Players on Unity 6000.0.85f2:
 
 | Call | IL2CPP | Mono |
 |---|---|---|
-| Not kept | 0 ns | 0 ns |
-| Compiled in, area level above the level of the call, constant message | 2 ns | 2.5 ns |
-| The same with an interpolated message | 190 ns | 200 ns |
-| The same behind `IsEnabled` | 1.2 ns | 0.6 ns |
-| Written | 31 µs | 2.4 µs |
-| Written, stack trace of the `Log` type set to None | 2.5 µs | 2.5 µs |
+| Removed from build | 0 ns | 0 ns |
+| Filtered, constant string | 2 ns | 2.5 ns |
+| Filtered, interpolated string | 190 ns | 200 ns |
+| Filtered before formatting with `IsEnabled` | 1.2 ns | 0.6 ns |
+| Written to the log | 31 µs | 2.4 µs |
+| Written with **Stack Trace > Log** set to **None** | 2.5 µs | 2.5 µs |
 
-The IL2CPP Player wrote a stack trace under every message, and the Mono Player wrote one only for exceptions. **Player Settings > Stack Trace** sets the stack trace for each log type. If an area's `Info` calls stay in an IL2CPP release build, set the `Log` type to None.
+In these runs, IL2CPP wrote a stack trace for every message. Mono wrote one only for exceptions. You can change this per log type in **Player Settings > Stack Trace**. IL2CPP release stack traces can omit the calling method, including for direct `Debug.Log` calls.
 
-## Console and stack traces
+</details>
 
-Double-click a Console entry to open the line of your log call. The LogFly methods between your call and Unity's logger have `[HideInCallstack]`, and the stack trace lists them without a file link. If you wrap a log method in a method of your own, add `[HideInCallstack]` to the wrapper.
+<details>
+<summary>Area names, compiler errors and custom logging methods</summary>
 
-In an IL2CPP release Player, a stack trace can lack the method that made the log call. Direct `Debug.Log` calls lose the same frame.
+LogFly's Roslyn source generator adds `Verbose`, `Info`, `Warning`, `Error`, `Exception`, `IsEnabled`, `Level` and `Area` to your class. `EnemyLog.Area` exposes `Name`, `ReleaseSymbol`, `DefaultLevel` and `Level`.
 
-`Debug.unityLogger.logEnabled`, `Debug.unityLogger.filterLogType`, `Application.logMessageReceived` and the Player's stack trace settings apply to LogFly messages as they do to `Debug.Log`.
+- `LOGFLY001`: Use a top-level, non-generic `static partial` class. It can be public or internal.
+- `LOGFLY002`: Include at least one letter from A to Z or a digit in the area name.
+- `CS0579`: Put `[LogArea]` on only one part of the class.
+- `CS0542`: Choose a class name different from any generated member.
+- `CS0111`: Remove any method with the same name and parameters as a generated method.
+- `CS1618`: Use a lambda such as `message => SaveLog.Info(message)` when assigning a conditional method to a delegate. This applies to `Verbose`, `Info` and `Warning`, plus `Error` and `Exception` with `LOG_NO_ERRORS`.
 
-## Areas declared by a package
+Classes with the same area name share a level. The first class to register sets the default. The window warns if the defaults differ.
 
-A package declares its areas in its own assembly, with `LogFly` referenced in its `.asmdef`:
+Call generated methods directly. Your own `Info(string message)` overload takes calls without a context object and stays in release builds. A wrapper also keeps the work to build its arguments. If you use a wrapper, add `[HideInCallstack]` to let the Console open the caller's line.
 
-```json
-{
-    "name": "Example.Inventory",
-    "references": [
-        "LogFly"
-    ]
-}
-```
+</details>
 
-```csharp
-using LogFly;
+<details>
+<summary>Using LogFly in a Unity package</summary>
 
-namespace Example.Inventory
-{
-    [LogArea("Inventory", DefaultLevel = LogLevel.Warning)]
-    public static partial class InventoryLog
-    {
-    }
-}
-```
+Add `LogFly` to your package assembly's `.asmdef` references. Declare areas in that assembly and give them names unique to the package. They appear in the project's LogFly window and follow the project's build settings.
 
-Unity doesn't support Git URLs in the dependencies of a `package.json`. Add LogFly to the `manifest.json` of each project that uses the package.
+Unity doesn't support Git URLs in `package.json` dependencies. Install LogFly in each project's `Packages/manifest.json`.
 
-The areas of a package are listed in the project's LogFly window, and the project's symbols decide which of their calls a release build keeps. Area names are shared by the whole project: give a package's areas names that a game is unlikely to use.
+</details>
 
-## Moving a project from Debug.Log
+<details>
+<summary>Reporting direct Debug.Log calls with TF1029</summary>
 
-| Current call | LogFly call |
-|---|---|
-| `Debug.Log`, `print` | `Info` |
-| `Debug.Log` behind a verbose flag | `Verbose`, without the flag |
-| `Debug.LogWarning` | `Warning` |
-| `Debug.LogError` | `Error` |
-| `Debug.LogException` | `Exception` |
-| `Debug.LogFormat`, `Debug.LogWarningFormat`, `Debug.LogErrorFormat` | `Info`, `Warning` or `Error` with an interpolated string |
+If you use [Tarragon.Fly() Unity Analyzers](https://github.com/tarragonfly/com.tarragonfly.analyzers), add this line to `Assets/Settings.TarragonFly.Analyzers.additionalfile`:
 
-LogFly has no replacement for `Debug.Assert`.
-
-These differences change what a release build does:
-
-- `Info` and `Warning` calls are removed by default, while `Debug.Log` and `Debug.LogWarning` calls are kept. Define `LOG_WARNINGS` or the area's symbol for the messages your bug reports need.
-- The arguments of a removed call aren't evaluated. Move method calls with side effects out of them.
-- A wrapper method of your own isn't removed, and its callers still build its arguments. Call the area class directly.
-
-With [Tarragon.Fly() Unity Analyzers](https://github.com/tarragonfly/com.tarragonfly.analyzers), TF1029 reports new direct calls. Add this line to `Assets/Settings.TarragonFly.Analyzers.additionalfile`:
-
-```
+```text
 discouraged_members = UnityEngine.Debug.Log -> Info on a log area, UnityEngine.Debug.LogFormat -> Info on a log area, UnityEngine.MonoBehaviour.print -> Info on a log area, UnityEngine.Debug.LogWarning -> Warning on a log area, UnityEngine.Debug.LogWarningFormat -> Warning on a log area, UnityEngine.Debug.LogError -> Error on a log area, UnityEngine.Debug.LogErrorFormat -> Error on a log area, UnityEngine.Debug.LogException -> Exception on a log area
 ```
 
-## Building and testing the generator
+</details>
 
-The package is in `Packages/logfly`. The rest of the repository is a Unity 6000.0 project with the package embedded. The generator's .NET solution is in `Packages/logfly/Source~` and needs the .NET 8 SDK.
+<details>
+<summary>Building and testing LogFly</summary>
 
-Build the generator and run its tests from the repository root:
+The repository is a Unity 6000.0 project with the package embedded in `Packages/logfly`. The generator in `Packages/logfly/Source~` requires the .NET 8 SDK. Run its tests from the repository root:
 
 ```powershell
 dotnet test Packages/logfly/Source~/LogFly.Generator.sln
 ```
 
-`Build.ps1` builds the generator in Release and copies the DLL into `Packages/logfly/Runtime` if its bytes changed:
+Build the generator in Release and copy the DLL to `Packages/logfly/Runtime` if its contents changed:
 
 ```powershell
 & Packages/logfly/Tools~/Build.ps1
 ```
 
-Run the EditMode tests from the Unity Test Runner.
-
-`Analyze.ps1` of [Tarragon.Fly() Unity Analyzers](https://github.com/tarragonfly/com.tarragonfly.analyzers) lists the findings in the package's code. Run it from the repository root after Unity has compiled the project:
+Run the EditMode tests in Unity's Test Runner. After Unity compiles the project, run the analyzers from the repository root:
 
 ```powershell
 & (Get-Item Library/PackageCache/com.tarragonfly.analyzers@*/Tools~/Analyze.ps1).FullName -Assembly 'LogFly*' -IncludePackages -FailOnFindings
 ```
 
-The `TarragonFly.Analyzers.Scope` reference in the package's `.asmdef` files is for the analyzers and does nothing in a project without them, where the Inspector of those files shows it as a missing reference.
+If you don't use the analyzers, the Inspector shows `TarragonFly.Analyzers.Scope` as a missing reference in the package's `.asmdef` files. It has no effect in those projects.
+
+</details>
 
 ## License
 
